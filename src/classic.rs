@@ -311,9 +311,9 @@ impl TrailerEditor {
             ui.add(egui::TextEdit::singleline(&mut *self.new_b).password(true));
         });
         ui.horizontal_wrapped(|ui| {
-            for n in 0..3 {
+            for (n, condition) in self.conditions[..3].iter_mut().enumerate() {
                 ui.label(format!("Data group {n} C1C2C3 (decimal)"));
-                ui.add(egui::DragValue::new(&mut self.conditions[n]).range(0..=7));
+                ui.add(egui::DragValue::new(condition).range(0..=7));
             }
         });
         egui::ComboBox::from_label("New trailer policy")
