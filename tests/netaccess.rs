@@ -300,12 +300,14 @@ fn failed_transaction_leaves_previous_roster_intact() {
     assert_eq!(repo.data.cards.len(), 2);
 }
 #[test]
-fn allocator_checks_entire_16_bit_space_and_reports_exhaustion() {
+fn allocator_does_not_overflow_or_silently_wrap_at_the_16_bit_limit() {
     let mut s = roster();
     s.cards = (1..=u16::MAX).map(|n| CardRecord::imported(n, 1)).collect();
     assert!(s.reserve(2).is_err());
     s.cards.retain(|c| c.number != 400);
-    assert_eq!(s.reserve(2).unwrap(), 400);
+    assert!(s.next_number().unwrap_err().contains("65536"));
+    assert!(s.reserve(2).is_err());
+    assert_eq!(s.reserve_number(2, 400).unwrap(), 400);
 }
 
 #[test]

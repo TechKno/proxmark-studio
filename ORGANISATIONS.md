@@ -24,7 +24,7 @@ CSV import is additive. Existing records are edited through the user/fob control
 
 ## Manage fobs
 
-- Select a user and **Reserve unused number for new fob**. Reservations survive cancellation, failure and restart.
+- Select a user and review **New fob number** before choosing **Reserve this number**. The default is the highest recorded/reserved number plus one, starting at the configured range minimum. You can type an unused custom number instead, or choose **Use next number** to restore the suggestion. Duplicate warnings identify the existing holder/reservation; a duplicate cannot be reserved. Deleted and observed numbers remain unavailable. At the upper limit, the app asks for a custom number instead of silently wrapping to lower numbers. Reservations survive cancellation, failure and restart.
 - **Scan & find user** selects the current holder of a known credential. Unknown credentials require an explicit link. Wrong-facility, wrong-protocol and deleted credentials are rejected.
 - **Reassign fob** records a transfer without changing its full ID or number. Previous holders and history remain retained.
 - **Clone fob** first reads the selected original, then checks a destination and verifies the full ID after writing. It does not allocate a new number.

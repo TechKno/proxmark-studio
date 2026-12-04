@@ -76,7 +76,8 @@ fn bounded_allocation_retains_deleted_and_observed_numbers() {
     s.delete_fob(100, user).unwrap();
     let card = netaccess::new_card(&s.profile, 102, false).unwrap();
     s.observe_scan(&card).unwrap();
-    assert_eq!(s.reserve(user).unwrap(), 101);
+    assert!(s.reserve(user).is_err()); // Do not silently wrap into a lower range.
+    assert_eq!(s.reserve_number(user, 101).unwrap(), 101);
     assert!(s.reserve(user).is_err());
 }
 #[test]
@@ -166,4 +167,100 @@ fn legacy_schema_two_keeps_unset_controller_numbers_and_history() {
     assert!(!saved.contains("na1_number"));
     assert!(!saved.contains("encoding"));
     assert!(!s.upgrade().unwrap());
+}
+
+#[test]
+fn high_existing_number_is_previewed_and_custom_reservation_keeps_the_main_sequence() {
+    let mut s = store();
+    s.profile.first_number = 1;
+    s.profile.last_number = u16::MAX;
+    let user = s.add_user("Example Holder", None).unwrap();
+    s.cards = [5001, 5002, 24000]
+        .into_iter()
+        .map(|n| netaccess::CardRecord::imported(n, user))
+        .collect();
+    let before = serde_json::to_string(&s).unwrap();
+    assert_eq!(s.highest_number(), Some(24000));
+    assert_eq!(s.next_number().unwrap(), 24001);
+    assert_eq!(s.next_number().unwrap(), 24001);
+    assert_eq!(serde_json::to_string(&s).unwrap(), before); // Preview never reserves.
+    assert_eq!(s.reserve_number(user, 5003).unwrap(), 5003);
+    assert_eq!(
+        s.card(5003).unwrap().planned_id.as_deref(),
+        Some("00002A138B")
+    );
+    assert_eq!(s.card(5003).unwrap().state, netaccess::State::Reserved);
+    assert_eq!(s.reserve(user).unwrap(), 24001);
+    s.validate().unwrap();
+}
+
+#[test]
+fn custom_numbers_explain_duplicates_and_never_replace_a_record() {
+    let mut s = store();
+    s.profile.last_number = 110;
+    let user = s.add_user("Example First", None).unwrap();
+    let other = s.add_user("Example Second", None).unwrap();
+    s.reserve_number(user, 100).unwrap();
+    s.cards.push(netaccess::CardRecord::imported(101, other));
+    s.observe_scan(&netaccess::new_card(&s.profile, 102, false).unwrap())
+        .unwrap();
+    assert!(s
+        .check_new_number(100)
+        .unwrap_err()
+        .contains("Number reserved"));
+    s.delete_fob(100, user).unwrap();
+    assert!(s
+        .check_new_number(100)
+        .unwrap_err()
+        .contains("deleted; number retained"));
+    assert!(s
+        .check_new_number(101)
+        .unwrap_err()
+        .contains("Example Second"));
+    assert!(s
+        .check_new_number(102)
+        .unwrap_err()
+        .contains("already been scanned"));
+    let before = serde_json::to_string(&s).unwrap();
+    for duplicate in [100, 101, 102] {
+        assert!(s
+            .reserve_number(user, duplicate)
+            .unwrap_err()
+            .contains("Duplicate number"));
+        assert_eq!(serde_json::to_string(&s).unwrap(), before);
+    }
+}
+
+#[test]
+fn custom_numbers_obey_range_and_owner_and_defaults_do_not_wrap() {
+    let mut s = store();
+    let user = s.add_user("Example", None).unwrap();
+    assert_eq!(s.next_number().unwrap(), 100);
+    assert!(s.reserve_number(999, 100).is_err());
+    for number in [0, 99, 103, u16::MAX] {
+        assert!(s.reserve_number(user, number).is_err());
+    }
+    s.cards.push(netaccess::CardRecord::imported(900, user)); // Retained outside allocation range.
+    assert!(s.next_number().unwrap_err().contains("901"));
+    assert!(s.reserve(user).is_err());
+    assert_eq!(s.reserve_number(user, 100).unwrap(), 100);
+    s.validate().unwrap();
+}
+
+#[test]
+fn custom_reservation_survives_restart_and_rechecks_a_stale_preview() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("organisation-register.json");
+    let mut s = store();
+    let user = s.add_user("Example", None).unwrap();
+    let mut repo = Repository::create(&path, s).unwrap();
+    repo.data.check_new_number(101).unwrap();
+    repo.update(|s| s.reserve_number(user, 101)).unwrap();
+    let before = std::fs::read(&path).unwrap();
+    assert!(repo.update(|s| s.reserve_number(user, 101)).is_err());
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+    drop(repo);
+    let reopened = Repository::open(&path, false).unwrap();
+    assert_eq!(reopened.data.card(101).unwrap().user_no, user);
+    assert_eq!(reopened.data.next_number().unwrap(), 102);
 }

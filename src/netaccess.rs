@@ -585,29 +585,67 @@ impl Store {
         }
         Ok(())
     }
-    pub fn reserve(&mut self, user_no: u32) -> Result<u16, String> {
-        self.user(user_no)
-            .ok_or("Choose an existing Controller user")?;
-        let used: HashSet<_> = self
-            .cards
+    /// Includes retained/deleted records, reservations and unassigned observations.
+    pub fn highest_number(&self) -> Option<u16> {
+        self.cards
             .iter()
             .map(|c| c.number)
             .chain(self.seen_numbers.iter().copied())
-            .collect();
-        let first = u32::from(self.profile.first_number);
-        let last = u32::from(self.profile.last_number);
-        let start = used
-            .iter()
-            .copied()
-            .filter(|n| self.profile.contains(*n))
             .max()
+    }
+    /// Preview only: never reserve a number or silently wrap into a lower range.
+    pub fn next_number(&self) -> Result<u16, String> {
+        self.profile.validate()?;
+        let next = self
+            .highest_number()
             .map(|n| u32::from(n) + 1)
-            .unwrap_or(first);
-        let number = (start..=last)
-            .chain(first..start.min(last + 1))
-            .map(|n| n as u16)
-            .find(|n| !used.contains(n))
-            .ok_or("All numbers in this organisation's allocation range are reserved")?;
+            .unwrap_or(u32::from(self.profile.first_number))
+            .max(u32::from(self.profile.first_number));
+        if next > u32::from(self.profile.last_number) {
+            return Err(format!(
+                "Highest number + 1 is {next}, beyond the allocation range {}–{}. Enter an unused custom number or change the range in Organisation settings.",
+                self.profile.first_number, self.profile.last_number
+            ));
+        }
+        Ok(next as u16)
+    }
+    pub fn check_new_number(&self, number: u16) -> Result<(), String> {
+        self.profile.validate()?;
+        if let Some(card) = self.card(number) {
+            let owner = self
+                .user(card.user_no)
+                .map(|u| u.name.as_str())
+                .unwrap_or("an existing user");
+            let state = if card.deleted {
+                "deleted; number retained"
+            } else {
+                card.state.label()
+            };
+            return Err(format!(
+                "Duplicate number: card {number} is already recorded for {owner} ({state}). Choose a different number; use Reassign fob or Clone fob for an existing credential."
+            ));
+        }
+        if self.seen_numbers.contains(&number) {
+            return Err(format!(
+                "Duplicate number: card {number} has already been scanned and remains reserved, even though it is not linked to a user."
+            ));
+        }
+        if !self.profile.contains(number) {
+            return Err(format!(
+                "Enter a number from {} to {} (this organisation's allocation range).",
+                self.profile.first_number, self.profile.last_number
+            ));
+        }
+        Ok(())
+    }
+    pub fn reserve(&mut self, user_no: u32) -> Result<u16, String> {
+        let number = self.next_number()?;
+        self.reserve_number(user_no, number)
+    }
+    pub fn reserve_number(&mut self, user_no: u32, number: u16) -> Result<u16, String> {
+        self.user(user_no)
+            .ok_or("Choose an existing Controller user")?;
+        self.check_new_number(number)?;
         let mut c = CardRecord::imported(number, user_no);
         c.state = State::Reserved;
         c.planned_id = Some(

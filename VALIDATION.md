@@ -1,4 +1,12 @@
-# Validation — 0.9.0
+# Validation
+
+## 0.9.1 — new fob number selection
+
+This change previews the next number and permits a custom unused number before reservation. Regression coverage includes high-number outliers, non-mutating previews, duplicate holders, deleted/reserved/observed numbers, range limits, 16-bit overflow, restart persistence and stale previews. The GUI rendering check includes custom, duplicate and invalid input without reserving or programming a fob.
+
+GitHub Actions runs formatting, all-target Clippy, the full test suite and release packaging on Windows x64 and macOS Apple Silicon. The [release notes](https://github.com/TechKno/proxmark-studio/releases) record completed runs and counts. No physical fob programming or manual GUI acceptance is claimed by these automated checks.
+
+## 0.9.0 — original local Windows record
 
 Validated on Windows x64 with Rust 1.99.1, MSVC 14.44 and Windows SDK 10.0.26100 on 30 October 2026:
 
@@ -11,4 +19,4 @@ Validated on Windows x64 with Rust 1.99.1, MSVC 14.44 and Windows SDK 10.0.26100
 
 Tests use synthetic profiles, users, fobs and device output. Private deployment logs and company data are excluded from public source and release packages.
 
-No physical fob programming, door-reader acceptance, firmware operation, clean-machine installation or remote GitHub Actions run is claimed for this release. The macOS binary included in older deliveries is unchanged; current Mac build parity must be verified on a Mac runner. Windows binaries are unsigned.
+This historical local record does not claim physical fob programming, door-reader acceptance, firmware operation or a clean-machine installation. Subsequent cross-platform CI results are recorded in the published 0.9.0 release notes. Windows binaries are unsigned; Mac apps are ad-hoc signed, not notarised.

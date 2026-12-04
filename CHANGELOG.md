@@ -1,5 +1,12 @@
 # Changes
 
+## 0.9.1
+
+- Preview and edit the new fob number before reserving it; the default is the highest recorded/reserved number plus one within the configured range.
+- Custom numbers show duplicate warnings with the existing holder or reservation and cannot overwrite an existing assignment.
+- Stop silent wraparound into lower numbers at the allocation limit; unused custom numbers remain available.
+- Preserve all existing registers, reservations and fob data without a schema migration.
+
 ## 0.9.0
 
 - Configurable organisation/site profiles, facility codes, EM410x Wiegand 26/34 interpretation and allocation ranges.

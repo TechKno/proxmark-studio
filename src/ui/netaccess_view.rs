@@ -34,6 +34,30 @@ struct ProfileEditor {
     profile: Profile,
     creating: bool,
 }
+struct ReservationDraft {
+    user: u32,
+    number: String,
+}
+impl ReservationDraft {
+    fn new(data: &Store, user: u32) -> Self {
+        Self {
+            user,
+            number: data
+                .next_number()
+                .map(|n| n.to_string())
+                .unwrap_or_default(),
+        }
+    }
+    fn checked_number(&self, data: &Store) -> Result<u16, String> {
+        let number = self
+            .number
+            .trim()
+            .parse::<u16>()
+            .map_err(|_| "Enter a whole card number from 1 to 65535.".to_owned())?;
+        data.check_new_number(number)?;
+        Ok(number)
+    }
+}
 fn outcome_label(outcome: &Outcome) -> &str {
     match outcome {
         Outcome::Completed => "completed without verification",
@@ -148,6 +172,13 @@ mod tests {
         });
         let _ = ctx.run(egui::RawInput::default(), |ctx| app.render(ctx));
         app.netaccess.transfer = None;
+        for number in ["1001", "5002", "not a number", "65536"] {
+            app.netaccess.reservation = Some(ReservationDraft {
+                user: 1,
+                number: number.into(),
+            });
+            let _ = ctx.run(egui::RawInput::default(), |ctx| app.render(ctx));
+        }
         for confirm_delete in [false, true] {
             app.netaccess.fob_editor = Some(FobEditor {
                 card: 1001,
@@ -182,6 +213,7 @@ pub(super) struct NetAccessView {
     fob_editor: Option<FobEditor>,
     cloning: bool,
     profile_editor: Option<ProfileEditor>,
+    reservation: Option<ReservationDraft>,
 }
 impl Studio {
     fn na1_path(&self) -> PathBuf {
@@ -217,6 +249,7 @@ impl Studio {
         self.netaccess.fob_editor = None;
         self.netaccess.cloning = false;
         self.netaccess.profile_editor = None;
+        self.netaccess.reservation = None;
         if self.simulation.is_some() && !path.exists() {
             let demo = Store {
                 profile: Profile {
@@ -610,12 +643,7 @@ impl Studio {
                     }
                 }
                 ui.add_space(8.0);
-                if ui.button("Reserve unused number for new fob").clicked() {
-                    match self.netaccess.repo.as_mut().unwrap().update(|s|s.reserve(user.number)) {
-                        Ok(n)=>{self.netaccess.message=format!("Card {n} is reserved for {}. Place a writable blank.",user.name);if let Err(e)=self.na1_prepare(n){self.netaccess.message=e;}},
-                        Err(e)=>self.netaccess.message=e,
-                    }
-                }
+                self.new_fob_reservation(ui, &data, user);
                 if let Some(card)=self.netaccess.scan.clone() {
                     if let Ok((n,_))=netaccess::identity(&data.profile,&card,data.simulated) {
                     if data.card(n).is_none() && ui.button(format!("Link scanned fob {n} to {}",user.name)).clicked() {
@@ -755,6 +783,74 @@ impl Studio {
                 ));
             }
         });
+    }
+    fn new_fob_reservation(&mut self, ui: &mut egui::Ui, data: &Store, user: &User) {
+        if self
+            .netaccess
+            .reservation
+            .as_ref()
+            .is_none_or(|d| d.user != user.number)
+        {
+            self.netaccess.reservation = Some(ReservationDraft::new(data, user.number));
+        }
+        ui.strong("Reserve a new fob");
+        if let Some(highest) = data.highest_number() {
+            ui.small(format!("Highest recorded / reserved number: {highest}"));
+        }
+        ui.small(format!(
+            "Default: highest number + 1, starting at {}. Edit below to choose your own. Maximum: {}.",
+            data.profile.first_number, data.profile.last_number
+        ));
+        let suggested = data.next_number();
+        let draft = self.netaccess.reservation.as_mut().unwrap();
+        ui.horizontal_wrapped(|ui| {
+            let label = ui.label("New fob number");
+            ui.add(
+                egui::TextEdit::singleline(&mut draft.number)
+                    .id_salt("organisation_new_fob_number")
+                    .desired_width(110.0),
+            )
+            .labelled_by(label.id);
+            if ui
+                .add_enabled(suggested.is_ok(), egui::Button::new("Use next number"))
+                .clicked()
+            {
+                draft.number = suggested.as_ref().unwrap().to_string();
+            }
+        });
+        if let Err(message) = &suggested {
+            ui.small(message);
+        }
+        let candidate = draft.checked_number(data);
+        if let Err(message) = &candidate {
+            ui.colored_label(ui.visuals().warn_fg_color, message);
+        }
+        if ui
+            .add_enabled(candidate.is_ok(), egui::Button::new("Reserve this number"))
+            .clicked()
+        {
+            let number = candidate.unwrap();
+            // Recheck against the live register inside the atomic update, not just the UI snapshot.
+            match self
+                .netaccess
+                .repo
+                .as_mut()
+                .unwrap()
+                .update(|s| s.reserve_number(user.number, number))
+            {
+                Ok(number) => {
+                    self.netaccess.reservation = None;
+                    self.netaccess.message = format!(
+                        "Card {number} is reserved for {}. Place a writable blank.",
+                        user.name
+                    );
+                    if let Err(e) = self.na1_prepare(number) {
+                        self.netaccess.message = e;
+                    }
+                }
+                Err(e) => self.netaccess.message = e,
+            }
+        }
     }
     fn adopt_organisation(&mut self, repo: Repository) {
         let path = repo.path.clone();
@@ -905,6 +1001,7 @@ impl Studio {
                                 self.netaccess.flow = Default::default();
                                 self.netaccess.number = None;
                                 self.netaccess.scan = None;
+                                self.netaccess.reservation = None;
                                 keep = false;
                             }
                             Ok(!keep)

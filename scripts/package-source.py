@@ -55,7 +55,7 @@ def public_files():
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true", help="Validate ignore rules and public file inventory only")
-    parser.add_argument("--output", type=Path, default=ROOT / "dist" / "ProxmarkStudio-0.9.0-GitHub-source.zip")
+    parser.add_argument("--output", type=Path, default=ROOT / "dist" / "ProxmarkStudio-0.9.1-GitHub-source.zip")
     args = parser.parse_args()
     files = public_files()
     if args.check:

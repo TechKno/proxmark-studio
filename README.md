@@ -21,12 +21,12 @@ Try it with the bundled demo, or connect your own reader. New installations star
 
 ## Download
 
-| Platform | Download 0.9.0 | Open after extracting |
+| Platform | Download 0.9.1 | Open after extracting |
 | --- | --- | --- |
-| **Windows x64** | [Download Windows ZIP](https://github.com/TechKno/proxmark-studio/releases/download/v0.9.0/ProxmarkStudio-0.9.0-Windows-x64.zip) | `proxmark-studio.exe` — keep `mock-pm3.exe` beside it |
-| **macOS · Apple Silicon** | [Download Mac ZIP](https://github.com/TechKno/proxmark-studio/releases/download/v0.9.0/ProxmarkStudio-0.9.0-macOS-arm64.zip) | `Proxmark Studio.app` inside the extracted folder |
+| **Windows x64** | [Download Windows ZIP](https://github.com/TechKno/proxmark-studio/releases/download/v0.9.1/ProxmarkStudio-0.9.1-Windows-x64.zip) | `proxmark-studio.exe` — keep `mock-pm3.exe` beside it |
+| **macOS · Apple Silicon** | [Download Mac ZIP](https://github.com/TechKno/proxmark-studio/releases/download/v0.9.1/ProxmarkStudio-0.9.1-macOS-arm64.zip) | `Proxmark Studio.app` inside the extracted folder |
 
-[All releases](https://github.com/TechKno/proxmark-studio/releases) · [SHA-256 checksums](https://github.com/TechKno/proxmark-studio/releases/download/v0.9.0/SHA256SUMS.txt) · [Source ZIP](https://github.com/TechKno/proxmark-studio/releases/download/v0.9.0/ProxmarkStudio-0.9.0-GitHub-source.zip)
+[All releases](https://github.com/TechKno/proxmark-studio/releases) · [SHA-256 checksums](https://github.com/TechKno/proxmark-studio/releases/download/v0.9.1/SHA256SUMS.txt) · [Source ZIP](https://github.com/TechKno/proxmark-studio/releases/download/v0.9.1/ProxmarkStudio-0.9.1-GitHub-source.zip)
 
 Windows builds are unsigned. The Mac app is ad-hoc signed, not notarised; an Intel Mac build is not provided. Physical hardware requires a separately installed compatible **RRG/Iceman client**.
 
@@ -78,7 +78,7 @@ Keep a separate private register for each organisation or site. Configure your o
 
 | Task | How it works |
 | --- | --- |
-| **Issue a new fob** | Select a user and reserve an unused number within your configured range. Cancelled or failed writes keep the number reserved. |
+| **Issue a new fob** | Review the suggested highest number + 1, or enter an unused custom number. Duplicate warnings identify the existing holder or reservation. Cancelled or failed writes keep the number reserved. |
 | **Find a holder** | Scan a known fob to select its assigned user. An unknown fob needs an explicit link. |
 | **Reassign a fob** | Transfer it to another user while retaining the credential and assignment history. |
 | **Clone an existing fob** | Read the original, check the blank, then write and verify the full ID. Both fobs share the same credential. |
